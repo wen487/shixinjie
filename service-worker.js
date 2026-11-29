@@ -1,43 +1,55 @@
-self.addEventListener('install', (e) => {
-  self.skipWaiting();
-});
-self.addEventListener('activate', (e) => {
-  e.waitUntil(clients.claim());
-});
-// ===== 通知相关 =====
-// 点击通知后，打开/聚焦你的网站
-self.addEventListener('notificationclick', (event) => {
-  event.notification.close();
+const CACHE_NAME = 'shixinjie-cache-v1';
+// 需要缓存的静态资源
+const STATIC_FILES = [
+  '/',
+  '/index.html',
+  '/favicon.svg',
+  '/manifest.json'
+];
+
+// 安装
+self.addEventListener('install', event => {
   event.waitUntil(
-    clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
-      // 如果已经打开过页面，直接切过去
-      for (const client of clientList) {
-        if (client.url.includes(self.registration.scope) && 'focus' in client) {
-          return client.focus();
-        }
-      }
-      // 没打开过就新开一个页面
-      return clients.openWindow(self.registration.scope);
-    })
+    caches.open(CACHE_NAME)
+      .then(cache => cache.addAll(STATIC_FILES))
+      .then(() => self.skipWaiting())
   );
 });
 
-// 备用：以后接后端推送时的推送事件监听
-self.addEventListener('push', (event) => {
-  let data = { title: '拾心界', body: '收到一条新消息' };
-  if (event.data) {
-    try { 
-      data = event.data.json(); 
-    } catch (e) { 
-      data.body = event.data.text(); 
-    }
-  }
+// 激活
+self.addEventListener('activate', event => {
   event.waitUntil(
-    self.registration.showNotification(data.title, {
-      body: data.body,
-      icon: '网站图标.svg',
-      badge: '网站图标.svg',
-      dir: 'ltr'
-    })
+    caches.keys().then(keys => Promise.all(
+      keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k))
+    )).then(() => self.clients.claim())
   );
+});
+
+// 静态资源缓存
+self.addEventListener('fetch', event => {
+  event.respondWith(
+    caches.match(event.request)
+      .then(res => res || fetch(event.request))
+  )
+});
+
+//  重点：通知点击事件
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  const chatId = event.notification.data?.chatId;
+  const url = chatId ? `./#chat/${chatId}` : './';
+
+  event.waitUntil(
+    clients.matchAll({ type: 'window', includeUncontrolled: true })
+      .then(clientsList => {
+        for (const client of clientsList) {
+          if (client.url === url && 'focus' in client) {
+            return client.focus();
+          }
+        }
+        if (clients.openWindow) {
+          return clients.openWindow(url);
+        }
+      })
+  )
 });
