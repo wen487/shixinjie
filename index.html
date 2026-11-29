@@ -53,11 +53,6 @@
 <link rel="stylesheet" href="css/pages-account.css?v=20260902c">
 
 <link rel="manifest" href="./manifest.json">
-<script>
-if('serviceWorker' in navigator){
-  navigator.serviceWorker.register('./service-worker.js')
-}
-</script>
 </head>
 <body>
 
@@ -488,45 +483,53 @@ if('serviceWorker' in navigator){
           </div>
         </div>
          <div class="doodle-hint" id="doodle-hint">选择画笔 / 文字工具，调整颜色与笔刷大小，在画板上自由绘制；绘制完成后点击「发送」，涂鸦将和表情包一样直接发出。</div>
+      </div>
+    </div>
+  </div>
+</div>
+
 <script>
-// 1. 请求通知权限
+// 通知函数
 function askNotifyPermission() {
   if (!('Notification' in window)) {
-    alert('你的浏览器不支持通知');
     return;
   }
   Notification.requestPermission().then(perm => {
     if (perm === 'granted') {
       showNotify('拾心界', '通知已开启，收到消息会提醒你');
-    } else if (perm === 'denied') {
-      alert('通知权限被拒绝，需要在浏览器设置打开');
     }
   })
 }
 
-// 2. 弹出通知
-function showNotify(title, body) {
-  if ('serviceWorker' in navigator) {
+function showNotify(title, body, chatId) {
+  if ('serviceWorker' in navigator && navigator.serviceWorker.ready) {
     navigator.serviceWorker.ready.then(reg => {
       reg.showNotification(title, {
         body: body,
         icon: 'favicon.svg',
-        badge: 'favicon.svg'
+        badge: 'favicon.svg',
+        data: { chatId: chatId }
       })
     })
   } else {
-    new Notification(title, { body, icon: 'favicon.svg' })
+    const n = new Notification(title, { body, icon: 'favicon.svg', data: { chatId } });
+    n.onclick = () => {
+      window.focus();
+      if(chatId) location.hash = `chat/${chatId}`;
+    }
   }
 }
 
-// 页面加载1.5秒后自动请求权限
+// 页面全部加载完成后，延迟注册 service worker，不阻塞开屏
 window.addEventListener('load', () => {
-  setTimeout(askNotifyPermission, 1500);
+  setTimeout(()=>{
+    if('serviceWorker' in navigator){
+      navigator.serviceWorker.register('./service-worker.js')
+    }
+    setTimeout(askNotifyPermission, 800);
+  }, 1200);
 })
 </script>
 <button style="backdrop-filter: blur(10px);background:rgba(255,255,255,0.15);border:1px solid rgba(255,255,255,0.25);color:#fff;padding:8px 16px;border-radius:12px;margin:10px;cursor:pointer;" onclick="showNotify('拾心界','测试消息！通知正常工作啦')">测试通知</button>
-
-
-  <!-- ===== 一起听歌（网易云歌单 + 与角色一起听） ===== -->
-  <div class="lt-overlay" id="listen-together-overlay" style="display:none" onclic
-
+</body>
+</html>
